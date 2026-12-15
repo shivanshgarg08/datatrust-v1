@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataTrust — CSV Data Quality Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">DT</div>
+      <div>
+        <h1>DataTrust</h1>
+        <p class="subtitle">Vectorized CSV Data Quality &amp; Audit Engine</p>
+      </div>
+    </div>
+    <div class="status-pill" id="api-status">Checking API…</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel upload-panel">
+      <div class="panel-header">
+        <h2>1. Upload CSV &amp; Schema Rules</h2>
+        <button type="button" id="load-demo-btn" class="secondary-btn">
+          Load Sample Rules &amp; Demo CSV
+        </button>
+      </div>
+
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="csv-file" accept=".csv,text/csv" hidden />
+        <div class="dropzone-content">
+          <p class="dropzone-title">
+            Drop a CSV file here or
+            <button type="button" class="link-btn" id="browse-btn">browse</button>
+          </p>
+          <p class="dropzone-meta" id="file-meta">No file selected</p>
+        </div>
+      </div>
+
+      <div class="builder-section">
+        <div class="section-header">
+          <h3>Schema Rule Builder</h3>
+          <button type="button" id="add-col-btn" class="ghost-btn">+ Add Column</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="rules-table">
+            <thead>
+              <tr>
+                <th>Column Name</th>
+                <th>Data Type</th>
+                <th>Nullable</th>
+                <th>Required</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="columns-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="dup-controls">
+          <label class="field-group">
+            <span>Duplicate-Key Columns (comma-separated)</span>
+            <input
+              type="text"
+              id="dup-subset-input"
+              placeholder="e.g. id or id, email"
+            />
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="full-row-dup" />
+            Check full-row duplicates
+          </label>
+        </div>
+      </div>
+
+      <details class="advanced-rules">
+        <summary>Raw Rules JSON</summary>
+        <textarea id="rules-json" rows="7" spellcheck="false"></textarea>
+      </details>
+
+      <div id="error-banner" class="error-banner hidden" role="alert">
+        <span id="error-banner-text"></span>
+        <button type="button" id="dismiss-error-btn" class="icon-btn" aria-label="Dismiss error">&times;</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" id="validate-btn" class="primary-btn" disabled>
+          <span class="spinner hidden" id="submit-spinner"></span>
+          <span id="validate-btn-label">Run Validation</span>
+        </button>
+      </div>
+    </section>
+
+    <aside class="panel history-panel">
+      <div class="panel-header">
+        <h2>Stored Reports</h2>
+        <button type="button" id="refresh-reports-btn" class="ghost-btn">Refresh</button>
+      </div>
+      <div id="reports-list" class="reports-list">
+        <p class="muted">Loading reports…</p>
+      </div>
+    </aside>
+
+    <section class="panel results-panel hidden" id="results-panel">
+      <div class="panel-header">
+        <div>
+          <h2 id="report-title">Validation Report</h2>
+          <p class="muted" id="report-subtitle"></p>
+        </div>
+        <button type="button" id="delete-report-btn" class="danger-btn">Delete Report</button>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Quality Score</span>
+          <strong class="kpi-value" id="kpi-pass-rate">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Total Rows</span>
+          <strong class="kpi-value" id="kpi-rows">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Null Errors</span>
+          <strong class="kpi-value warn-text" id="kpi-nulls">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Type Mismatches</span>
+          <strong class="kpi-value danger-text" id="kpi-types">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Duplicate Records</span>
+          <strong class="kpi-value primary-text" id="kpi-dups">—</strong>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Processing Time</span>
+          <strong class="kpi-value" id="kpi-duration">—</strong>
+        </div>
+      </div>
+
+      <div class="subpanel">
+        <h3>Per-Column Health Breakdown</h3>
+        <div class="table-wrap">
+          <table class="health-table">
+            <thead>
+              <tr>
+                <th>Column / Key</th>
+                <th>Total Violations</th>
+                <th>Row Impact</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="column-health-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="subpanel">
+        <div class="section-header">
+          <div>
+            <h3>Sample Violations</h3>
+            <p class="muted hidden" id="truncated-note">
+              Showing first 100 sampled violations (exact totals reflected in KPIs above).
+            </p>
+          </div>
+          <input type="search" id="issue-search" placeholder="Search column, value, or reason…" />
+        </div>
+
+        <div class="filter-tabs" id="filter-tabs">
+          <button type="button" class="tab-btn active" data-type="all">All</button>
+          <button type="button" class="tab-btn" data-type="null">Null</button>
+          <button type="button" class="tab-btn" data-type="type">Type Mismatch</button>
+          <button type="button" class="tab-btn" data-type="duplicate">Duplicate</button>
+        </div>
+
+        <div class="table-wrap issues-wrap">
+          <table class="issues-table">
+            <thead>
+              <tr>
+                <th>Row #</th>
+                <th>Column</th>
+                <th>Check Type</th>
+                <th>Raw Value</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="issues-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
